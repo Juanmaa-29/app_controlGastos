@@ -1,0 +1,417 @@
+<ion-content [fullscreen]="true" class="resumen-content">
+  <div class="summary-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <ion-icon name="wallet-outline"></ion-icon>
+        </div>
+        <span>Gasto Fácil</span>
+      </div>
+
+      <button class="icon-btn" type="button" aria-label="Notificaciones">
+        <ion-icon name="notifications-outline"></ion-icon>
+        <span class="notification-dot"></span>
+      </button>
+    </header>
+
+    <section class="title-row">
+      <div>
+        <h1>Resumen</h1>
+        <p>Tu panorama financiero en un vistazo</p>
+      </div>
+
+      <div class="period-control">
+        <div class="period-pills" role="tablist" aria-label="Periodo del resumen">
+          @for (period of periodOptions; track period.key) {
+            <button
+              type="button"
+              role="tab"
+              [class.active]="selectedPeriod === period.key"
+              [attr.aria-selected]="selectedPeriod === period.key"
+              (click)="selectPeriod(period.key)">
+              {{ period.label }}
+            </button>
+          }
+        </div>
+        <span>{{ currentPeriod.context }}</span>
+      </div>
+    </section>
+
+    @if (isLoading) {
+      <div class="loading-wrapper">
+        <ion-spinner name="crescent" color="primary"></ion-spinner>
+      </div>
+    } @else {
+      @if (usingMockData) {
+        <div class="sample-pill">
+          <ion-icon name="analytics-outline"></ion-icon>
+          <span>Datos de ejemplo</span>
+        </div>
+      }
+
+      <main class="summary-grid">
+        <section class="hero-card" aria-labelledby="total-title">
+          <div class="hero-copy">
+            <span class="eyebrow" id="total-title">{{ currentPeriod.title }}</span>
+            <strong>{{ formatMonto(currentPeriod.total) }}</strong>
+            <span
+              class="trend-chip"
+              [class.trend-chip--down]="currentPeriod.changeType === 'decrease'">
+              <ion-icon [name]="trendIcon"></ion-icon>
+              {{ currentPeriod.comparisonText }}
+            </span>
+          </div>
+
+          <div class="hero-chart" aria-label="Evolución del gasto acumulado">
+            <svg viewBox="0 0 330 126" role="img">
+              <line x1="18" y1="108" x2="312" y2="108" class="chart-grid-line"></line>
+              <path [attr.d]="heroPath" class="hero-line"></path>
+              @for (dot of heroDots; track dot.key) {
+                <g class="hero-dot">
+                  <circle [attr.cx]="dot.x" [attr.cy]="dot.y" r="5"></circle>
+                  <text [attr.x]="dot.x" [attr.y]="dot.y - 11" text-anchor="middle">
+                    {{ formatCompactMonto(dot.value) }}
+                  </text>
+                  <text [attr.x]="dot.x" y="122" text-anchor="middle">
+                    {{ dot.label }}
+                  </text>
+                </g>
+              }
+            </svg>
+          </div>
+        </section>
+
+        <section class="summary-card evolution-card">
+          <div class="section-head">
+            <div>
+              <h2>Evolución de gastos</h2>
+              <p>{{ currentPeriod.evolutionLabel }}</p>
+            </div>
+
+            <div class="mode-switch" aria-label="Modo de evolución">
+              <button
+                type="button"
+                [class.active]="evolutionMode === 'normal'"
+                (click)="setEvolutionMode('normal')">
+                {{ periodModeLabel }}
+              </button>
+              <button
+                type="button"
+                [class.active]="evolutionMode === 'acumulado'"
+                (click)="setEvolutionMode('acumulado')">
+                Acumulado
+              </button>
+            </div>
+          </div>
+
+          <div class="evolution-layout">
+            <div
+              class="bar-chart"
+              [style.grid-template-columns]="'repeat(' + displayedEvolution.length + ', minmax(0, 1fr))'">
+              @for (point of displayedEvolution; track point.key) {
+                <button
+                  class="bar-item"
+                  type="button"
+                  (click)="openPeriodDetail(point)"
+                  [attr.aria-label]="point.label + ': ' + formatMonto(point.value)">
+                  <span class="bar-value">{{ formatCompactMonto(point.value) }}</span>
+                  <span class="bar-track">
+                    <span
+                      class="bar-fill"
+                      [style.height.%]="chartHeight(point.value, displayedEvolution)">
+                    </span>
+                  </span>
+                  <span class="bar-label">{{ point.label }}</span>
+                </button>
+              }
+            </div>
+
+            <aside class="average-box">
+              <span>{{ currentPeriod.averageLabel }}</span>
+              <strong>{{ formatMonto(averageValue) }}</strong>
+              <small
+                [class.negative]="currentPeriod.changeType === 'decrease'">
+                {{ currentPeriod.changeType === 'increase' ? '+' : '-' }}{{ currentPeriod.change }}% vs. periodo anterior
+              </small>
+            </aside>
+          </div>
+        </section>
+
+        <section class="summary-card distribution-card">
+          <div class="section-head distribution-head">
+            <div>
+              <h2>Distribución por categoría</h2>
+              <p>{{ selectedCategory.name }} representa {{ selectedCategory.percentage }}% del periodo</p>
+            </div>
+          </div>
+
+          <div class="distribution-layout">
+            <div class="donut-column">
+              <button
+                class="donut"
+                type="button"
+                aria-label="Seleccionar categoría desde gráfica"
+                (click)="selectCategoryFromDonut($event)">
+                <svg class="donut-chart" viewBox="0 0 280 280" aria-hidden="true">
+                  <circle class="donut-empty" cx="140" cy="140" r="98"></circle>
+                  @for (segment of donutSegments; track segment.id) {
+                    <path
+                      class="donut-segment"
+                      [class.donut-segment--active]="selectedCategoryId === segment.id"
+                      [attr.d]="segment.path"
+                      [attr.fill]="segment.color"
+                      [style.transform]="selectedCategoryId === segment.id ? segment.liftTransform : null"
+                      (click)="selectCategory(segment.id); $event.stopPropagation()">
+                    </path>
+                  }
+                </svg>
+                <div class="donut-center">
+                  <span>Total</span>
+                  <strong>{{ formatCompactMonto(currentPeriod.total) }}</strong>
+                  <small>100%</small>
+                </div>
+              </button>
+
+              <div class="legend">
+                @for (cat of categories; track cat.id) {
+                  <button
+                    type="button"
+                    [class.active]="selectedCategoryId === cat.id"
+                    (click)="selectCategory(cat.id)">
+                    <span class="legend-dot" [style.background]="cat.color"></span>
+                    <span>{{ cat.name }}</span>
+                    <strong>{{ cat.percentage }}%</strong>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <article class="category-panel">
+              <div class="category-summary">
+                <div class="category-icon" [style.background]="selectedCategory.color">
+                  <ion-icon [name]="selectedCategory.icon"></ion-icon>
+                </div>
+                <div>
+                  <span>Categoría seleccionada</span>
+                  <h3>{{ selectedCategory.name }}</h3>
+                  <strong>{{ formatMonto(selectedCategory.amount) }}</strong>
+                </div>
+                <span
+                  class="category-change"
+                  [class.category-change--down]="selectedCategory.growth < 0">
+                  {{ selectedCategory.growth >= 0 ? '+' : '' }}{{ selectedCategory.growth }}%
+                </span>
+              </div>
+
+              <div
+                class="mini-chart"
+                [style.grid-template-columns]="'repeat(' + categoryEvolution.length + ', minmax(0, 1fr))'">
+                @for (point of categoryEvolution; track point.key) {
+                  <button
+                    class="mini-bar"
+                    type="button"
+                    (click)="openCategoryPeriodDetail(selectedCategory, point)">
+                    <span class="mini-bar-track">
+                      <span
+                        [style.height.%]="chartHeight(point.value, categoryEvolution)"
+                        [style.background]="selectedCategory.color">
+                      </span>
+                    </span>
+                    <small>{{ point.label }}</small>
+                  </button>
+                }
+              </div>
+
+              <div class="category-insights">
+                <div>
+                  <span>Promedio</span>
+                  <strong>{{ formatMonto(selectedCategory.amount / (categoryEvolution.length || 1)) }}</strong>
+                </div>
+                <div>
+                  <span>Movimientos</span>
+                  <strong>{{ selectedCategory.movementCount }}</strong>
+                </div>
+                <div>
+                  <span>Comercio frecuente</span>
+                  <strong>{{ selectedCategory.topMerchant }}</strong>
+                </div>
+              </div>
+
+              <button class="text-button" type="button" (click)="openCategoryDetail(selectedCategory)">
+                Ver detalle completo
+              </button>
+            </article>
+          </div>
+        </section>
+
+        <section class="growth-card">
+          <div class="growth-icon">
+            <ion-icon [name]="growthCategory.growth >= 0 ? 'trending-up-outline' : 'trending-down-outline'"></ion-icon>
+          </div>
+          <div class="growth-copy">
+            <span>Categoría con mayor crecimiento</span>
+            <strong>{{ growthCategory.name }} {{ growthCategory.growth >= 0 ? '+' : '' }}{{ growthCategory.growth }}%</strong>
+            <p>
+              Suma {{ formatMonto(growthCategory.amount) }} en este periodo y {{ formatMonto(growthCategory.amount - growthCategory.previousAmount) }} frente al periodo anterior.
+            </p>
+          </div>
+          <button class="outline-button" type="button" (click)="openAnalysis()">
+            Ver análisis
+          </button>
+        </section>
+
+        <section class="summary-card breakdown-card">
+          <h2 class="section-label">DESGLOSE POR CATEGORÍA</h2>
+
+          <div class="breakdown-list">
+            @for (cat of categories; track cat.id) {
+              <button
+                class="breakdown-row"
+                type="button"
+                [class.active]="selectedCategoryId === cat.id"
+                (click)="selectCategory(cat.id)">
+                <span class="breakdown-icon" [style.background]="cat.color + '18'">
+                  <ion-icon [name]="cat.icon" [style.color]="cat.color"></ion-icon>
+                </span>
+                <span class="breakdown-name">
+                  <strong>{{ cat.name }}</strong>
+                  <small>{{ cat.percentage }}% del total</small>
+                </span>
+                <span class="progress">
+                  <span [style.width.%]="cat.percentage" [style.background]="cat.color"></span>
+                </span>
+                <strong class="breakdown-amount">{{ formatMonto(cat.amount) }}</strong>
+              </button>
+            }
+          </div>
+        </section>
+
+        <section class="recom-card">
+          <div class="recom-icon">
+            <ion-icon [name]="recomendacion.icon"></ion-icon>
+          </div>
+          <div>
+            <h2>{{ recomendacion.title }}</h2>
+            <p>{{ recomendacion.text }}</p>
+          </div>
+        </section>
+      </main>
+    }
+  </div>
+
+</ion-content>
+
+@if (activeModal) {
+    <div class="modal-backdrop" (click)="closeModal()">
+      <section
+        class="modal-card"
+        [class.modal-card--analysis]="activeModal === 'analysis'"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="modalTitle"
+        (click)="$event.stopPropagation()">
+        <button class="modal-close" type="button" aria-label="Cerrar" (click)="closeModal()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+
+        @let modalItems = modalTransactions;
+        @let modalTotal = sumTransactions(modalItems);
+        @let highest = highestTransaction(modalItems);
+
+        <div
+          class="modal-hero"
+          [style.background]="activeModal === 'period' && !modalCategoryFilter ? '#2367f2' : modalCategoryData.color">
+          <span>{{ activeModal === 'period' ? 'Detalle del periodo' : currentPeriod.context }}</span>
+          <h2>{{ modalTitle }}</h2>
+          <strong>{{ formatMonto(activeModal === 'period' ? modalTotal : modalCategoryData.amount) }}</strong>
+          <p>
+            @if (activeModal === 'period') {
+              {{ modalItems.length }} movimientos registrados
+            } @else {
+              {{ modalCategoryData.percentage }}% del gasto acumulado
+            }
+          </p>
+        </div>
+
+        <div class="modal-stats">
+          <div>
+            <span>Movimientos</span>
+            <strong>{{ modalItems.length }}</strong>
+          </div>
+          <div>
+            <span>Ticket promedio</span>
+            <strong>{{ formatMonto(averageTransactions(modalItems)) }}</strong>
+          </div>
+          <div>
+            <span>Categoría principal</span>
+            <strong>{{ activeModal === 'period' ? topCategoryName(modalItems) : modalCategoryData.name }}</strong>
+          </div>
+          <div>
+            <span>Comercio principal</span>
+            <strong>{{ topMerchantName(modalItems) }}</strong>
+          </div>
+          <div>
+            <span>Método más usado</span>
+            <strong>{{ topPaymentName(modalItems) }}</strong>
+          </div>
+          <div>
+            <span>Mayor movimiento</span>
+            <strong>{{ highest ? formatMonto(highest.amount) : formatMonto(0) }}</strong>
+          </div>
+        </div>
+
+        @if (activeModal === 'analysis') {
+          <div class="analysis-grid">
+            <article>
+              <span>Monto actual</span>
+              <strong>{{ formatMonto(modalCategoryData.amount) }}</strong>
+            </article>
+            <article>
+              <span>Periodo anterior</span>
+              <strong>{{ formatMonto(modalCategoryData.previousAmount) }}</strong>
+            </article>
+            <article>
+              <span>Diferencia</span>
+              <strong>{{ formatMonto(modalCategoryData.amount - modalCategoryData.previousAmount) }}</strong>
+            </article>
+            <article>
+              <span>Variación</span>
+              <strong>{{ modalCategoryData.growth >= 0 ? '+' : '' }}{{ modalCategoryData.growth }}%</strong>
+            </article>
+          </div>
+
+          <div class="insight-strip">
+            <strong>Hallazgo principal</strong>
+            <p>
+              {{ modalCategoryData.topMerchant }} es el comercio con más peso dentro de {{ modalCategoryData.name }}.
+              Mantenerlo visible ayuda a ubicar de dónde viene el cambio del periodo.
+            </p>
+          </div>
+        }
+
+        <section class="transaction-section">
+          <h3>Movimientos</h3>
+
+          @if (modalItems.length) {
+            <div class="expense-list">
+              @for (item of modalItems; track item.id) {
+                <article class="expense-item">
+                  <span class="expense-icon" [style.background]="item.categoryColor + '18'">
+                    <ion-icon [name]="item.categoryIcon" [style.color]="item.categoryColor"></ion-icon>
+                  </span>
+                  <div>
+                    <strong>{{ item.merchant }}</strong>
+                    <span>{{ item.concept }}</span>
+                    <small>{{ formatDate(item.date) }} · {{ item.payment }} · {{ item.categoryName }}</small>
+                  </div>
+                  <strong class="expense-amount">{{ formatMonto(item.amount) }}</strong>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-state">No hay gastos registrados para esta selección.</div>
+          }
+        </section>
+      </section>
+    </div>
+  }

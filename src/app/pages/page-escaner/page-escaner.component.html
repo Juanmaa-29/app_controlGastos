@@ -1,0 +1,268 @@
+<ion-content [fullscreen]="true" class="escaner-content">
+
+  <!-- ══════════════════════════════════════════════════
+       HEADER
+  ══════════════════════════════════════════════════ -->
+  <div class="app-header">
+    <div class="header-left">
+      <div class="logo-circle">
+        <ion-icon name="person-circle-outline"></ion-icon>
+      </div>
+      <span class="app-title">Gasto Fácil</span>
+    </div>
+    <span class="header-subtitle">Escanear ticket</span>
+  </div>
+
+  <div class="page-body">
+
+    <!-- ══════════════════════════════════════════════
+         ESTADO: IDLE — zona de captura
+    ══════════════════════════════════════════════ -->
+    @if (estado === 'idle') {
+
+      <!-- Zona drag & drop / visor de cámara -->
+      <div
+        class="scanner-zone"
+        [class.scanner-zone--drag]="isDragging"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave()"
+        (drop)="onDrop($event)">
+
+        <!-- Marco animado -->
+        <div class="scanner-frame">
+          <div class="scanner-frame__corner scanner-frame__corner--tl"></div>
+          <div class="scanner-frame__corner scanner-frame__corner--tr"></div>
+          <div class="scanner-frame__corner scanner-frame__corner--bl"></div>
+          <div class="scanner-frame__corner scanner-frame__corner--br"></div>
+          <div class="scanner-frame__line"></div>
+
+          <div class="scanner-frame__hint">
+            <ion-icon name="receipt-outline"></ion-icon>
+            <span>Alinea el ticket con el recuadro</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Botones de acción -->
+      <div class="action-row">
+        <button class="action-btn action-btn--primary" (click)="abrirCamara()">
+          <ion-icon name="camera-outline"></ion-icon>
+          <span>Tomar foto</span>
+        </button>
+        <button class="action-btn action-btn--secondary" (click)="abrirGaleria()">
+          <ion-icon name="images-outline"></ion-icon>
+          <span>Galería</span>
+        </button>
+      </div>
+
+      <!-- Capturas recientes -->
+      @if (capturasRecientes.length > 0) {
+        <div class="recientes">
+          <p class="recientes__label">Captura reciente</p>
+          <div class="recientes__row">
+            @for (cap of capturasRecientes; track cap.id) {
+              <button class="reciente-thumb" (click)="usarCaptura(cap)">
+                <img [src]="cap.dataUrl" [alt]="cap.nombre">
+                <span class="reciente-thumb__nombre">{{ cap.nombre }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- CTA analizar -->
+      <button
+        class="btn-analizar"
+        (click)="abrirCamara()"
+        style="margin-top: 8px;">
+        <ion-icon name="sparkles-outline"></ion-icon>
+        Analizar con IA
+      </button>
+
+      <p class="hint-text">
+        Nuestra IA detectará automáticamente montos, fechas y categorías
+      </p>
+
+    }
+
+    <!-- ══════════════════════════════════════════════
+         ESTADO: PREVIEW — imagen seleccionada
+    ══════════════════════════════════════════════ -->
+    @if (estado === 'preview') {
+
+      <div class="preview-wrapper">
+        <img [src]="imagenDataUrl" class="preview-img" alt="Ticket capturado">
+
+        <button class="preview-close" (click)="reiniciar()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+
+      <button class="btn-analizar" (click)="analizarConIA()">
+        <ion-icon name="sparkles-outline"></ion-icon>
+        Analizar con IA
+      </button>
+
+      <p class="hint-text">
+        Nuestra IA detectará automáticamente montos, fechas y categorías
+      </p>
+
+    }
+
+    <!-- ══════════════════════════════════════════════
+         ESTADO: ANALYZING — cargando
+    ══════════════════════════════════════════════ -->
+    @if (estado === 'analyzing') {
+
+      <div class="analyzing-wrapper">
+        <div class="analyzing-preview">
+          <img [src]="imagenDataUrl" class="preview-img preview-img--blur" alt="">
+          <div class="analyzing-overlay">
+            <div class="analyzing-pulse">
+              <ion-icon name="sparkles-outline"></ion-icon>
+            </div>
+            <p>Analizando ticket…</p>
+          </div>
+        </div>
+      </div>
+
+    }
+
+    <!-- ══════════════════════════════════════════════
+         ESTADO: RESULT — formulario con datos extraídos
+    ══════════════════════════════════════════════ -->
+    @if (estado === 'result' || estado === 'saving') {
+
+      <!-- Imagen + badge confianza -->
+      <div class="result-preview">
+        <img [src]="imagenDataUrl" class="result-img" alt="Ticket">
+        @if (resultadoIA) {
+          <span
+            class="confianza-badge"
+            [style.background]="confianzaColor(resultadoIA.confianza) + '22'"
+            [style.color]="confianzaColor(resultadoIA.confianza)">
+            {{ confianzaLabel(resultadoIA.confianza) }}
+          </span>
+        }
+        <button class="preview-close preview-close--sm" (click)="reiniciar()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+
+      <!-- Formulario de confirmación -->
+      <div class="confirm-form">
+
+        <h2 class="confirm-title">Confirma los datos</h2>
+
+        <!-- Monto -->
+        <div class="monto-wrapper">
+          <span class="monto-prefix">$</span>
+          <input
+            type="number"
+            class="monto-input"
+            placeholder="0.00"
+            [(ngModel)]="form.monto"
+            min="0" step="0.01">
+        </div>
+
+        <!-- Concepto -->
+        <div class="form-group">
+          <label class="form-label">Concepto *</label>
+          <input type="text" class="form-input"
+                 placeholder="ej. Almuerzo, Gasolina..."
+                 [(ngModel)]="form.concepto"
+                 maxlength="100">
+        </div>
+
+        <!-- Establecimiento -->
+        <div class="form-group">
+          <label class="form-label">Establecimiento</label>
+          <input type="text" class="form-input"
+                 placeholder="ej. OXXO, Uber..."
+                 [(ngModel)]="form.comercio"
+                 maxlength="100">
+        </div>
+
+        <!-- Fecha -->
+        <div class="form-group">
+          <label class="form-label">Fecha del gasto</label>
+          <input type="date" class="form-input"
+                 [(ngModel)]="form.fecha_gasto">
+        </div>
+
+        <!-- Categoría -->
+        <div class="form-group">
+          <label class="form-label">Categoría *</label>
+          <div class="cat-grid">
+            @for (cat of categorias; track cat.id) {
+              <button
+                class="cat-chip"
+                [class.cat-chip--active]="form.categoria_id === cat.id"
+                [style.--chip-color]="cat.color"
+                (click)="form.categoria_id = cat.id">
+                <ion-icon [name]="getCategoriaIcon(cat)" [style.color]="cat.color"></ion-icon>
+                <span>{{ cat.nombre }}</span>
+              </button>
+            }
+            <button
+              type="button"
+              class="cat-chip cat-chip--add"
+              (click)="agregarCategoria()">
+              <ion-icon name="add-outline"></ion-icon>
+              <span>Nueva</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Método de pago -->
+        <div class="form-group">
+          <label class="form-label">Método de pago</label>
+          <div class="metodo-tabs">
+            @for (m of metodosPago; track m) {
+              <button
+                class="metodo-tab"
+                [class.metodo-tab--active]="form.metodo_pago === m"
+                (click)="form.metodo_pago = m">
+                {{ m | titlecase }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Notas -->
+        <div class="form-group">
+          <label class="form-label">Notas (opcional)</label>
+          <textarea class="form-input form-textarea"
+                    placeholder="Añade una nota..."
+                    [(ngModel)]="form.descripcion"
+                    rows="2" maxlength="200">
+          </textarea>
+        </div>
+
+      </div>
+
+      <!-- Footer botones -->
+      <div class="result-footer">
+        <button class="btn-secundario" (click)="volverAPreview()">
+          <ion-icon name="refresh-outline"></ion-icon>
+          Volver a analizar
+        </button>
+        <button
+          class="btn-guardar"
+          (click)="guardarGasto()"
+          [disabled]="estado === 'saving'">
+          @if (estado === 'saving') {
+            <ion-spinner name="crescent" color="light"></ion-spinner>
+          } @else {
+            <ion-icon name="checkmark-outline"></ion-icon>
+            Guardar gasto
+          }
+        </button>
+      </div>
+
+    }
+
+  </div>
+
+</ion-content>

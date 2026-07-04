@@ -1,0 +1,377 @@
+<ion-content [fullscreen]="true" class="gastos-content">
+
+  <!-- ══════════════════════════════════════════════════
+       HEADER
+  ══════════════════════════════════════════════════ -->
+  <div class="app-header">
+    <div class="header-left">
+      <div class="logo-circle">
+        <ion-icon name="person-circle-outline"></ion-icon>
+      </div>
+      <span class="app-title">Gasto Fácil</span>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn">
+        <ion-icon name="search-outline"></ion-icon>
+      </button>
+      <button class="icon-btn">
+        <ion-icon name="ellipsis-vertical-outline"></ion-icon>
+      </button>
+    </div>
+  </div>
+
+  <div class="page-body">
+
+    <!-- TÍTULO -->
+    <h1 class="page-title">Mis gastos</h1>
+
+    <!-- BUSCADOR -->
+    <div class="search-wrapper">
+      <ion-icon name="search-outline" class="search-icon"></ion-icon>
+      <input
+        type="text"
+        class="search-input"
+        placeholder="¿En qué gastaste hoy?"
+        [(ngModel)]="busqueda"
+        (input)="onBusqueda()">
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         CARRUSEL DE CATEGORÍAS
+    ══════════════════════════════════════════════ -->
+    <div class="categorias-scroll">
+      <button
+        class="categoria-pill categoria-pill--fecha"
+        [class.categoria-pill--active]="mostrarFiltroFecha || !!filtroFechaAplicado"
+        (click)="toggleFiltroFecha()">
+        <ion-icon name="calendar-outline"></ion-icon>
+        <span>{{ fechaFiltroLabel }}</span>
+      </button>
+
+      <span class="filter-divider"></span>
+      <!-- Píldora "Todos" -->
+      <button
+        class="categoria-pill"
+        [class.categoria-pill--active]="categoriaActiva === null && !mostrarFiltroFecha && !filtroFechaAplicado"
+        (click)="seleccionarCategoria(null)">
+        Todos
+      </button>
+
+      <!-- Píldoras de categorías reales -->
+      @for (cat of categorias; track cat.id) {
+        <button
+          class="categoria-pill"
+          [class.categoria-pill--active]="categoriaActiva === cat.id"
+          [style.--pill-color]="cat.color"
+          (click)="seleccionarCategoria(cat.id)">
+          <ion-icon [name]="getCategoriaIcon(cat)"></ion-icon>
+          {{ cat.nombre }}
+        </button>
+      }
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         LOADING
+    ══════════════════════════════════════════════ -->
+    @if (mostrarFiltroFecha) {
+      <div class="date-filter-panel">
+        <div class="calendar-selected">
+          <span>Selecciona fecha</span>
+          <strong>{{ calendarioFechaResumen }}</strong>
+        </div>
+
+        <div class="date-mode-tabs">
+          <button
+            class="date-mode-tab"
+            [class.date-mode-tab--active]="modoFiltroFecha === 'mes'"
+            (click)="seleccionarModoFecha('mes')">
+            Mes
+          </button>
+          <button
+            class="date-mode-tab"
+            [class.date-mode-tab--active]="modoFiltroFecha === 'dia'"
+            (click)="seleccionarModoFecha('dia')">
+            Dia
+          </button>
+        </div>
+
+        <div class="calendar-month-row">
+          <strong>{{ calendarioMesLabel }}</strong>
+          <div class="calendar-nav">
+            <button type="button" class="calendar-nav-btn" (click)="cambiarMesCalendario(-1)">
+              <ion-icon name="chevron-back-outline"></ion-icon>
+            </button>
+            <button type="button" class="calendar-nav-btn" (click)="cambiarMesCalendario(1)">
+              <ion-icon name="chevron-forward-outline"></ion-icon>
+            </button>
+          </div>
+        </div>
+
+        <div class="calendar-weekdays">
+          @for (dia of diasSemanaCalendario; track $index) {
+            <span>{{ dia }}</span>
+          }
+        </div>
+
+        <div class="calendar-grid">
+          @for (dia of calendarioDias; track dia.fecha) {
+            <button
+              type="button"
+              class="calendar-day"
+              [class.calendar-day--muted]="!dia.esMesActual"
+              [class.calendar-day--selected]="dia.esSeleccionado"
+              [class.calendar-day--today]="dia.esHoy"
+              (click)="seleccionarDiaCalendario(dia)">
+              {{ dia.dia }}
+            </button>
+          }
+        </div>
+
+        <div class="date-filter-actions">
+          <button class="date-filter-clear" (click)="limpiarFiltroFecha()">
+            Limpiar
+          </button>
+          <button class="date-filter-apply" (click)="aplicarFiltroFecha()">
+            Aplicar
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (isLoading) {
+      <div class="loading-wrapper">
+        <ion-spinner name="crescent" color="primary"></ion-spinner>
+      </div>
+    }
+
+    <!-- ══════════════════════════════════════════════
+         LISTA DE GASTOS
+    ══════════════════════════════════════════════ -->
+    @if (!isLoading && gastosFiltrados.length > 0) {
+      <div class="gastos-list">
+  @for (gasto of gastosFiltrados; track gasto.id; let i = $index) {
+
+  
+    <ion-item-sliding #sliding>
+
+      <ion-item lines="none" class="gasto-item-wrapper">
+        <div class="gasto-card">
+
+          <!-- Ícono -->
+          <div class="gasto-card__icon"
+               [style.background]="gasto.color + '18'">
+            <ion-icon [name]="gasto.icono"
+                      [style.color]="gasto.color">
+            </ion-icon>
+          </div>
+
+          <!-- Info -->
+          <div class="gasto-card__info">
+            <div class="gasto-card__top-row">
+              <span class="gasto-card__concepto">
+                {{ gasto.concepto }}
+              </span>
+              <span class="gasto-card__monto">
+                {{ formatMonto(gasto.monto) }}
+              </span>
+            </div>
+
+            <div class="gasto-card__bottom-row">
+
+              <span class="gasto-card__categoria-pill"
+                    [style.background]="gasto.categoria_color + '22'"
+                    [style.color]="gasto.categoria_color">
+                {{ gasto.categoria_nombre }}
+              </span>
+              <span class="gasto-card__fecha">
+                {{ gasto.fechaLabel }}
+              </span>
+            </div>
+          </div>
+
+        </div>
+      </ion-item>
+
+
+      <ion-item-options side="end">
+
+        <ion-item-option color="primary"
+                         (click)="editExpenseById(gasto.id, sliding)">
+          <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+        </ion-item-option>
+
+        <ion-item-option color="danger"
+                         (click)="confirmDeleteById(gasto.id, sliding)">
+          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+        </ion-item-option>
+
+      </ion-item-options>
+
+    </ion-item-sliding>
+  }
+</div>
+    }
+
+    <!-- ══════════════════════════════════════════════
+         ESTADO VACÍO
+    ══════════════════════════════════════════════ -->
+    @if (!isLoading && gastosFiltrados.length === 0) {
+      <div class="empty-state">
+        <div class="empty-state__illustration">
+          <ion-icon name="document-text-outline"></ion-icon>
+        </div>
+        <p class="empty-state__text">¿No encuentras lo que buscas?</p>
+        <button class="empty-state__link"
+                (click)="revisarOtrosMeses()">
+          Limpiar filtros
+        </button>
+      </div>
+    }
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       MODAL — AGREGAR / EDITAR GASTO
+  ══════════════════════════════════════════════════ -->
+  @if (mostrarModal) {
+    <div class="modal-overlay" (click)="closeExpenseForm()"></div>
+
+    <div class="modal-sheet">
+
+      <div class="modal-sheet__handle"></div>
+
+      <div class="modal-sheet__header">
+        <h2>{{ modoEdicion ? 'Editar gasto' : 'Nuevo gasto' }}</h2>
+        <button class="modal-close" (click)="closeExpenseForm()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+
+      <div class="modal-sheet__body">
+
+        <!-- Monto -->
+        <div class="monto-wrapper">
+          <span class="monto-prefix">$</span>
+          <input
+            type="number"
+            class="monto-input"
+            placeholder="0.00"
+            [(ngModel)]="form.monto"
+            min="0" step="0.01">
+        </div>
+
+        <!-- Concepto -->
+        <div class="form-group">
+          <label class="form-label">Concepto *</label>
+          <input type="text" class="form-input"
+                 placeholder="ej. Almuerzo, Gasolina..."
+                 [(ngModel)]="form.concepto"
+                 maxlength="100">
+        </div>
+
+        <!-- Establecimiento -->
+        <div class="form-group">
+          <label class="form-label">Establecimiento</label>
+          <input type="text" class="form-input"
+                 placeholder="ej. OXXO, Uber..."
+                 [(ngModel)]="form.comercio"
+                 maxlength="100">
+        </div>
+
+        <!-- Fecha -->
+        <div class="form-group">
+          <label class="form-label">Fecha del gasto</label>
+          <input type="date" class="form-input"
+                 [(ngModel)]="form.fecha_gasto">
+        </div>
+
+        <!-- Categoría -->
+        <div class="form-group">
+          <label class="form-label">Categoría *</label>
+          <div class="cat-grid">
+            @for (cat of categorias; track cat.id) {
+              <button
+                class="cat-chip"
+                [class.cat-chip--active]="form.categoria_id === cat.id"
+                [style.--chip-color]="cat.color"
+                (click)="form.categoria_id = cat.id">
+                <ion-icon [name]="getCategoriaIcon(cat)"
+                          [style.color]="cat.color">
+                </ion-icon>
+                <span>{{ cat.nombre }}</span>
+              </button>
+            }
+            <button
+              type="button"
+              class="cat-chip cat-chip--add"
+              (click)="agregarCategoria()">
+              <ion-icon name="add-outline"></ion-icon>
+              <span>Nueva</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Método de pago -->
+        <div class="form-group">
+          <label class="form-label">Método de pago</label>
+          <div class="metodo-tabs">
+            @for (m of metodosPago; track m) {
+              <button
+                class="metodo-tab"
+                [class.metodo-tab--active]="form.metodo_pago === m"
+                (click)="form.metodo_pago = m">
+                {{ m | titlecase }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Notas -->
+        <div class="form-group">
+          <label class="form-label">Notas (opcional)</label>
+          <textarea class="form-input form-textarea"
+                    placeholder="Añade una nota..."
+                    [(ngModel)]="form.descripcion"
+                    rows="2" maxlength="200">
+          </textarea>
+        </div>
+
+      </div>
+
+      <div class="modal-sheet__footer">
+        <div class="scan-ticket-card">
+          <p>
+            Puedes ingresar el gasto manualmente o escanear un ticket
+            para que la IA lo haga por ti.
+          </p>
+          <button type="button"
+                  class="scan-ticket-card__link"
+                  (click)="goToScanFromModal()">
+            <ion-icon name="scan-outline"></ion-icon>
+            <span>Escanear ticket</span>
+          </button>
+        </div>
+
+        <button class="btn-guardar"
+                (click)="saveExpense()"
+                [disabled]="guardando">
+          @if (guardando) {
+            <ion-spinner name="crescent" color="light"></ion-spinner>
+          } @else {
+            {{ modoEdicion ? 'Actualizar gasto' : 'Guardar gasto' }}
+          }
+        </button>
+      </div>
+
+    </div>
+  }
+
+  @if (!mostrarModal) {
+    <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+      <ion-fab-button color="primary" (click)="openAddExpense()">
+        <ion-icon name="add-outline"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+  }
+
+</ion-content>

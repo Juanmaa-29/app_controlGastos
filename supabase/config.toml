@@ -1,0 +1,4 @@
+project_id = "gasto-facil"
+
+[functions.analyze-ticket]
+verify_jwt = true

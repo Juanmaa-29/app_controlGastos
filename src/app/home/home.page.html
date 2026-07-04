@@ -1,0 +1,392 @@
+<ion-content [fullscreen]="true" class="home-content">
+
+  <!-- ══════════════════════════════════════════════════
+       HEADER
+  ══════════════════════════════════════════════════ -->
+  <div class="app-header">
+    <div class="header-left">
+      <div class="user-area">
+        <button type="button"
+                class="logo-circle"
+                aria-label="Abrir menu de usuario"
+                [class.logo-circle--active]="mostrarUsuarioMenu"
+                (click)="toggleUsuarioMenu()">
+          <ion-icon name="person-circle-outline"></ion-icon>
+        </button>
+
+        @if (mostrarUsuarioMenu) {
+          <div class="user-menu-backdrop"
+               (click)="cerrarUsuarioMenu()"></div>
+
+          <div class="user-menu">
+            <div class="user-menu__item user-menu__item--user">
+              <ion-icon name="person-outline"></ion-icon>
+              <span>{{ usuarioNombre }}</span>
+            </div>
+
+            <button type="button"
+                    class="user-menu__item user-menu__item--button"
+                    (click)="logout()">
+              <ion-icon name="log-out-outline"></ion-icon>
+              <span>Logout</span>
+            </button>
+          </div>
+        }
+      </div>
+      <span class="app-title">Gasto Fácil</span>
+    </div>
+
+    <!-- Ícono de notificaciones con badge -->
+    <button class="notification-btn"
+            (click)="toggleNotificaciones()"
+            [class.active]="mostrarNotificaciones">
+      <ion-icon name="notifications-outline"></ion-icon>
+      @if (notificacionesSinLeer > 0) {
+        <span class="notif-badge">{{ notificacionesSinLeer }}</span>
+      }
+    </button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL DE NOTIFICACIONES
+  ══════════════════════════════════════════════════ -->
+  @if (mostrarNotificaciones) {
+    <div class="notif-overlay" (click)="cerrarNotificaciones()"></div>
+
+    <div class="notif-panel">
+      <div class="notif-panel__header">
+        <h3>Notificaciones</h3>
+        @if (notificacionesSinLeer > 0) {
+          <button class="notif-panel__mark-all"
+                  (click)="marcarTodasLeidas()">
+            Marcar todas como leídas
+          </button>
+        }
+      </div>
+
+      @if (notificaciones.length === 0) {
+        <div class="notif-empty">
+          <ion-icon name="notifications-off-outline"></ion-icon>
+          <p>Sin notificaciones</p>
+        </div>
+      }
+
+      <div class="notif-list">
+        @for (notif of notificaciones; track notif.id) {
+          <div class="notif-item"
+               [class.notif-item--unread]="!notif.leida"
+               (click)="marcarLeida(notif)">
+
+            <div class="notif-item__icon"
+                 [style.background]="notif.color + '20'">
+              <ion-icon [name]="notif.icono"
+                        [style.color]="notif.color">
+              </ion-icon>
+            </div>
+
+            <div class="notif-item__content">
+              <span class="notif-item__titulo">{{ notif.titulo }}</span>
+              <span class="notif-item__mensaje">{{ notif.mensaje }}</span>
+              <span class="notif-item__hora">{{ notif.hora }}</span>
+            </div>
+
+            <button class="notif-item__delete"
+                    (click)="$event.stopPropagation();
+                             eliminarNotificacion(notif.id)">
+              <ion-icon name="close-outline"></ion-icon>
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════
+       BODY PRINCIPAL
+  ══════════════════════════════════════════════════ -->
+  <div class="page-body">
+
+    @if (isLoading) {
+      <div class="loading-wrapper">
+        <ion-spinner name="crescent" color="primary"></ion-spinner>
+      </div>
+    }
+
+    @if (!isLoading && resumen) {
+
+      <!-- CARD PRINCIPAL AZUL -->
+      <div class="main-card">
+        <div class="main-card__top">
+          <span class="main-card__label">{{ totalMesTitulo }}</span>
+          <div class="main-card__month-controls">
+            <button type="button"
+                    class="main-card__month-btn"
+                    aria-label="Mes anterior"
+                    [disabled]="cargandoResumen"
+                    (click)="cambiarMesTotal(-1)">
+              <ion-icon name="chevron-back-outline"></ion-icon>
+            </button>
+            <button type="button"
+                    class="main-card__month-btn"
+                    aria-label="Mes siguiente"
+                    [disabled]="cargandoResumen"
+                    (click)="cambiarMesTotal(1)">
+              <ion-icon name="chevron-forward-outline"></ion-icon>
+            </button>
+          </div>
+        </div>
+        <div class="main-card__amount">
+          @if (cargandoResumen) {
+            <ion-spinner name="crescent" color="light"></ion-spinner>
+          } @else {
+            {{ formatMonto(resumen.totalMes) }}
+          }
+        </div>
+      </div>
+
+      <!-- CARDS DE RESUMEN -->
+      <div class="summary-cards">
+        @for (card of summaryCards; track card.titulo) {
+          <div class="summary-card">
+            <div class="summary-card__icon-wrapper"
+                 [style.background]="card.color + '18'">
+              <ion-icon [name]="card.icono"
+                        [style.color]="card.color">
+              </ion-icon>
+            </div>
+            <span class="summary-card__titulo">{{ card.titulo }}</span>
+            <span class="summary-card__valor"
+                  [style.color]="card.color">
+              {{ card.valor }}
+            </span>
+          </div>
+        }
+      </div>
+
+      <!-- ESCANEAR TICKET -->
+      <button class="scan-card" (click)="goToScan()">
+        <div class="scan-card__icon-wrapper">
+          <ion-icon name="scan-outline"></ion-icon>
+        </div>
+        <div class="scan-card__text">
+          <span class="scan-card__title">Escanear ticket</span>
+          <span class="scan-card__subtitle">Añade gastos automáticamente</span>
+        </div>
+        <ion-icon name="chevron-forward-outline"
+                  class="scan-card__arrow">
+        </ion-icon>
+      </button>
+
+      <!-- GASTOS RECIENTES -->
+      <section class="recent-section">
+        <div class="section-header">
+          <h2 class="section-header__title">Gastos recientes</h2>
+          <button class="section-header__link"
+                  (click)="goToAllExpenses()">
+            Ver más
+          </button>
+        </div>
+
+        <div class="expenses-list">
+          @for (gasto of gastosRecientes; track gasto.id) {
+            <div class="expense-item">
+              <div class="expense-item__icon-wrapper"
+                   [style.background]="gasto.color + '18'">
+                <ion-icon [name]="gasto.icono"
+                          [style.color]="gasto.color">
+                </ion-icon>
+              </div>
+              <div class="expense-item__info">
+                <span class="expense-item__concepto">
+                  {{ gasto.concepto }}
+                </span>
+                <span class="expense-item__fecha">
+                  {{ gasto.fechaLabel }}
+                </span>
+              </div>
+              <span class="expense-item__monto">
+                {{ formatMonto(gasto.monto) }}
+              </span>
+            </div>
+          }
+
+          @if (gastosRecientes.length === 0) {
+            <div class="empty-state">
+              <ion-icon name="receipt-outline"></ion-icon>
+              <p>Aún no tienes gastos registrados</p>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- ILUSTRACIÓN -->
+      <div class="illustration-section">
+        <div class="illustration-placeholder">
+          <div class="circle circle--lg"></div>
+          <div class="circle circle--md"></div>
+          <div class="circle circle--sm"></div>
+        </div>
+        <p class="illustration-text">
+          Tu camino hacia la libertad financiera<br>
+          empieza con un pequeño paso.
+        </p>
+      </div>
+
+    }
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       MODAL — AGREGAR GASTO
+  ══════════════════════════════════════════════════ -->
+  @if (mostrarModalGasto) {
+    <div class="modal-overlay" (click)="cerrarModalGasto()"></div>
+
+    <div class="modal-sheet">
+      <!-- Handle -->
+      <div class="modal-sheet__handle"></div>
+
+      <div class="modal-sheet__header">
+        <h2>Nuevo gasto</h2>
+        <button class="modal-sheet__close"
+                (click)="cerrarModalGasto()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+
+      <div class="modal-sheet__body">
+
+        <!-- Monto grande arriba -->
+        <div class="monto-input-wrapper">
+          <span class="monto-prefix">$</span>
+          <input type="number"
+                 class="monto-input"
+                 placeholder="0.00"
+                 [(ngModel)]="nuevoGasto.monto"
+                 min="0"
+                 step="0.01">
+        </div>
+
+        <!-- Concepto -->
+        <div class="form-group">
+          <label class="form-label">Concepto *</label>
+          <input type="text"
+                 class="form-input"
+                 placeholder="ej. Almuerzo, Gasolina..."
+                 [(ngModel)]="nuevoGasto.concepto"
+                 maxlength="100">
+        </div>
+
+        <!-- Comercio -->
+        <div class="form-group">
+          <label class="form-label">Comercio</label>
+          <input type="text"
+                 class="form-input"
+                 placeholder="ej. OXXO, Uber..."
+                 [(ngModel)]="nuevoGasto.comercio"
+                 maxlength="100">
+        </div>
+
+        <!-- Categoría -->
+        <div class="form-group">
+          <label class="form-label">Categoría *</label>
+          <div class="categoria-grid">
+            @for (cat of categorias; track cat.id) {
+              <button class="categoria-chip"
+                      [class.categoria-chip--selected]="
+                        nuevoGasto.categoria_id === cat.id"
+                      [style.border-color]="
+                        nuevoGasto.categoria_id === cat.id
+                          ? cat.color : 'transparent'"
+                      [style.background]="
+                        nuevoGasto.categoria_id === cat.id
+                          ? cat.color + '20' : '#f4f5f8'"
+                      (click)="nuevoGasto.categoria_id = cat.id">
+                <ion-icon [name]="getCategoriaIcon(cat)"
+                          [style.color]="cat.color">
+                </ion-icon>
+                <span>{{ cat.nombre }}</span>
+              </button>
+            }
+            <button
+              type="button"
+              class="categoria-chip categoria-chip--add"
+              (click)="agregarCategoria()">
+              <ion-icon name="add-outline"></ion-icon>
+              <span>Nueva</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Método de pago -->
+        <div class="form-group">
+          <label class="form-label">Método de pago</label>
+          <div class="metodo-tabs">
+            @for (metodo of ['efectivo','débito','crédito','transferencia'];
+                  track metodo) {
+              <button class="metodo-tab"
+                      [class.metodo-tab--active]="
+                        nuevoGasto.metodo_pago === metodo"
+                      (click)="nuevoGasto.metodo_pago = metodo">
+                {{ metodo | titlecase }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Descripción -->
+        <div class="form-group">
+          <label class="form-label">Fecha del gasto</label>
+          <input type="date"
+                 class="form-input"
+                 [(ngModel)]="nuevoGasto.fecha_gasto">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Nota (opcional)</label>
+          <textarea class="form-input form-textarea"
+                    placeholder="Añade una nota..."
+                    [(ngModel)]="nuevoGasto.descripcion"
+                    rows="2"
+                    maxlength="200">
+          </textarea>
+        </div>
+
+      </div>
+
+      <!-- Botón guardar -->
+      <div class="modal-sheet__footer">
+        <div class="scan-ticket-card">
+          <p>
+            Puedes ingresar el gasto manualmente o escanear un ticket
+            para que la IA lo haga por ti.
+          </p>
+          <button type="button"
+                  class="scan-ticket-card__link"
+                  (click)="goToScanFromModal()">
+            <ion-icon name="scan-outline"></ion-icon>
+            <span>Escanear ticket</span>
+          </button>
+        </div>
+
+        <button class="btn-guardar"
+                (click)="guardarGasto()"
+                [disabled]="guardandoGasto">
+          @if (guardandoGasto) {
+            <ion-spinner name="crescent" color="light"></ion-spinner>
+          } @else {
+            Guardar gasto
+          }
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (!mostrarModalGasto) {
+    <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+      <ion-fab-button color="primary" (click)="abrirModalGasto()">
+        <ion-icon name="add-outline"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+  }
+
+</ion-content>

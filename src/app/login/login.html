@@ -1,0 +1,157 @@
+<main class="login-page">
+  <section class="login-card" aria-label="Formulario de autenticacion">
+    <div class="icon-wrapper" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M7 11V8a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="2"/>
+      </svg>
+    </div>
+
+    <h1>{{ isRegisterMode ? 'Crear cuenta' : 'Bienvenido' }}</h1>
+    <p class="subtitle">
+      {{
+        isRegisterMode
+          ? 'Registra tu correo para empezar a guardar tus gastos'
+          : 'Ingresa tus credenciales para continuar'
+      }}
+    </p>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+      <div class="field-group">
+        @if (
+          form.get('email')?.errors?.['required'] &&
+          (form.get('email')?.touched ||
+          form.get('email')?.dirty)
+        ) {
+          <span style="color:red">El correo electronico no puede quedar vacio</span>
+        }
+        <label for="email">Correo electronico</label>
+        <div class="input-wrapper">
+          <span class="input-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/>
+              <path d="m4 7 8 6 8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <input
+            id="email"
+            type="email"
+            placeholder="tu@email.com"
+            autocomplete="email"
+            formControlName="email"
+          />
+        </div>
+      </div>
+
+      <div class="field-group">
+        @if (
+          form.get('password')?.errors?.['required'] &&
+          (form.get('password')?.touched || form.get('password')?.dirty)
+        ) {
+          <span style="color:red">La contrasena no puede quedar vacia</span>
+        }
+
+        @if (
+          form.get('password')?.errors?.['minlength'] &&
+          (form.get('password')?.touched || form.get('password')?.dirty)
+        ) {
+          <span style="color:red">La contrasena debe tener minimo 6 caracteres</span>
+        }
+
+        <label for="password">Contrasena</label>
+        <div class="input-wrapper">
+          <span class="input-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <input
+            id="password"
+            [type]="showPassword ? 'text' : 'password'"
+            placeholder="****"
+            [attr.autocomplete]="isRegisterMode ? 'new-password' : 'current-password'"
+            formControlName="password"
+          />
+          <button
+            type="button"
+            class="toggle-password"
+            aria-label="Mostrar u ocultar contrasena"
+            (click)="togglePasswordVisibility()"
+          >
+            <svg *ngIf="!showPassword" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="1.8"/>
+              <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/>
+            </svg>
+            <svg *ngIf="showPassword" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3.98 8.223A10.477 10.477 0 001.934 12c2.292 5.118 7.936 8 13.05 8 1.39 0 2.74-.101 4.033-.29m15.864-5.31a11.05 11.05 0 01-1.973 1.973M19 13a9 9 0 11-9-9m8.356-1.993a6.002 6.002 0 01-.863.863M9 17l6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="options-row">
+        <label class="checkbox-row">
+          <input type="checkbox" formControlName="remember" />
+          <span>Recordarme</span>
+        </label>
+        @if (!isRegisterMode) {
+          <a href="#" class="muted-link">Olvidaste tu contrasena?</a>
+        }
+      </div>
+
+      <button class="submit-btn" type="submit" [disabled]="form.invalid || isSubmitting">
+        {{
+          isSubmitting
+            ? 'Procesando...'
+            : isRegisterMode
+              ? 'Registrarse'
+              : 'Iniciar sesion'
+        }}
+      </button>
+
+      @if (loginError) {
+        <p class="error-msg">{{ authErrorMessage }}</p>
+      }
+
+      @if (canResendConfirmation) {
+        <button
+          type="button"
+          class="secondary-action"
+          [disabled]="isResendingConfirmation"
+          (click)="resendConfirmation()"
+        >
+          {{
+            isResendingConfirmation
+              ? 'Reenviando...'
+              : 'Reenviar correo de confirmacion'
+          }}
+        </button>
+      }
+
+      @if (authMessage) {
+        <p class="success-msg">{{ authMessage }}</p>
+      }
+
+      <div class="divider"><span>O continua con</span></div>
+
+      <div class="social-row">
+        <button type="button" class="social-btn">
+          <span class="social-icon google">G</span>
+          <span>Google</span>
+        </button>
+        <button type="button" class="social-btn">
+          <span class="social-icon facebook">f</span>
+          <span>Facebook</span>
+        </button>
+      </div>
+    </form>
+
+    <p class="register-row">
+      {{ isRegisterMode ? 'Ya tienes una cuenta?' : 'No tienes una cuenta?' }}
+      <button type="button" class="register-link" (click)="toggleAuthMode()">
+        {{ isRegisterMode ? 'Inicia sesion' : 'Registrate aqui' }}
+      </button>
+    </p>
+  </section>
+</main>

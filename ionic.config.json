@@ -1,0 +1,7 @@
+{
+  "name": "practica-4",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "angular-standalone"
+}

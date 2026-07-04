@@ -1,0 +1,92 @@
+// ── Layout general ───────────────────────────────────────────────
+.tabs-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh; // soporte para móviles modernos
+  overflow: hidden;
+}
+
+.tabs-content {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+// ── Tab Bar ──────────────────────────────────────────────────────
+.tab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background: #ffffff;
+  padding: 10px 16px 20px; // 20px extra para safe area en iPhone
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+  //border-radius: 28px 28px 0 0;
+  position: relative;
+  z-index: 50;
+  flex-shrink: 0;
+}
+
+// ── Tab item ─────────────────────────────────────────────────────
+.tab-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 16px;
+  border-radius: 16px;
+  transition: transform 0.15s ease;
+  min-width: 60px;
+
+  &:active {
+    transform: scale(0.92);
+  }
+
+  // ── Ícono wrapper ──────────────────────────────────────────
+  &__icon-wrapper {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease, transform 0.2s ease;
+
+    ion-icon {
+      font-size: 22px;
+      color: #a0a8b8;
+      transition: color 0.2s ease;
+    }
+  }
+
+  // ── Label ─────────────────────────────────────────────────
+  &__label {
+    font-size: 11px;
+    font-weight: 500;
+    color: #a0a8b8;
+    transition: color 0.2s ease, font-weight 0.2s ease;
+  }
+
+  // ── Estado activo ─────────────────────────────────────────
+  &--active {
+
+    .tab-item__icon-wrapper {
+      background: #3880ff;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(56, 128, 255, 0.35);
+
+      ion-icon {
+        color: #ffffff;
+      }
+    }
+
+    .tab-item__label {
+      color: #3880ff;
+      font-weight: 700;
+    }
+  }
+}

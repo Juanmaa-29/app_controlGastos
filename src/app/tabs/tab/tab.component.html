@@ -1,0 +1,30 @@
+<div class="tabs-layout">
+
+  <!-- Aquí se renderiza la página activa -->
+  <div class="tabs-content">
+    <router-outlet></router-outlet>
+  </div>
+
+  <!-- Tab Bar inferior -->
+  <nav class="tab-bar">
+    @for (tab of tabs; track tab.route) {
+
+      <button
+        class="tab-item"
+        [class.tab-item--active]="isActive(tab.route)"
+        (click)="navigate(tab.route)">
+
+        <div class="tab-item__icon-wrapper">
+          <ion-icon
+            [name]="isActive(tab.route) ? tab.iconActive : tab.icon">
+          </ion-icon>
+        </div>
+
+        <span class="tab-item__label">{{ tab.label }}</span>
+
+      </button>
+
+    }
+  </nav>
+
+</div>
